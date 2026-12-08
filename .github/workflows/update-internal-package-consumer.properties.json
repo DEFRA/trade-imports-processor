@@ -1,0 +1,7 @@
+{
+  "name": "Update internal package",
+  "description": "Updates a referenced internal NuGet package after receiving a repository_dispatch event from the producer repository.",
+  "categories": [
+    "DotNet"
+  ]
+}

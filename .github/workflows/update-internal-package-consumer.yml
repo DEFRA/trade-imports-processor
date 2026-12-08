@@ -1,0 +1,150 @@
+name: Update internal package
+
+on:
+  repository_dispatch:
+    types:
+      - update-internal-package
+
+permissions:
+  contents: write
+  pull-requests: write
+  packages: read
+
+jobs:
+  update-package:
+    name: Update package reference
+    runs-on: ubuntu-latest
+    env:
+      PACKAGE_ID: ${{ github.event.client_payload.packageId }}
+      PACKAGE_VERSION: ${{ github.event.client_payload.version }}
+      SOURCE_REPO: ${{ github.event.client_payload.sourceRepo }}
+      SOURCE_PR_NUMBER: ${{ github.event.client_payload.sourcePrNumber }}
+      SOURCE_PR_AUTHOR: ${{ github.event.client_payload.sourcePrAuthor }}
+      SOURCE_RUN_URL: ${{ github.event.client_payload.sourceRunUrl }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 #v6.1.0
+        with:
+          dotnet-version: |
+            10.0
+
+      - name: Update NuGet.config
+        shell: pwsh
+        run: |
+          try {
+            dotnet nuget remove source defra
+          } catch {
+            Write-Host "NuGet source 'defra' does not exist yet."
+          }
+
+          dotnet nuget add source --username USERNAME --password "$env:GITHUB_TOKEN" --store-password-in-clear-text --name defra "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" --configfile NuGet.config
+
+      - name: Update package references
+        id: update
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:PACKAGE_ID) -or [string]::IsNullOrWhiteSpace($env:PACKAGE_VERSION)) {
+            throw "Missing package payload values."
+          }
+
+          $changed = $false
+
+          Get-ChildItem -Recurse -Filter *.csproj | ForEach-Object {
+            [xml]$project = Get-Content $_.FullName
+            $projectChanged = $false
+
+            foreach ($itemGroup in @($project.Project.ItemGroup)) {
+              foreach ($reference in @($itemGroup.PackageReference)) {
+                if ($null -eq $reference -or $reference.Include -ne $env:PACKAGE_ID) {
+                  continue
+                }
+
+                $versionAttribute = $reference.GetAttribute('Version')
+                if (-not [string]::IsNullOrWhiteSpace($versionAttribute)) {
+                  if ($versionAttribute -ne $env:PACKAGE_VERSION) {
+                    $reference.SetAttribute('Version', $env:PACKAGE_VERSION)
+                    $projectChanged = $true
+                  }
+                  continue
+                }
+
+                $versionNode = @($reference.ChildNodes | Where-Object { $_.Name -eq 'Version' })[0]
+                if ($null -ne $versionNode) {
+                  if ($versionNode.InnerText -ne $env:PACKAGE_VERSION) {
+                    $versionNode.InnerText = $env:PACKAGE_VERSION
+                    $projectChanged = $true
+                  }
+                } else {
+                  $newNode = $project.CreateElement('Version')
+                  $newNode.InnerText = $env:PACKAGE_VERSION
+                  $reference.AppendChild($newNode) | Out-Null
+                  $projectChanged = $true
+                }
+              }
+            }
+
+            if ($projectChanged) {
+              $project.Save($_.FullName)
+              Write-Host "Updated $($_.FullName)"
+              $changed = $true
+            }
+          }
+
+          "changed=$($changed.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+      - name: Restore
+        if: steps.update.outputs.changed == 'true'
+        run: dotnet restore
+
+      - name: Build
+        if: steps.update.outputs.changed == 'true'
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Create pull request
+        if: steps.update.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "chore: update ${{ env.PACKAGE_ID }} to ${{ env.PACKAGE_VERSION }}"
+          title: "chore: update ${{ env.PACKAGE_ID }} to ${{ env.PACKAGE_VERSION }}"
+          body: |
+            Automated package update triggered by `${{ env.SOURCE_REPO }}`.
+
+            - Package: `${{ env.PACKAGE_ID }}`
+            - Version: `${{ env.PACKAGE_VERSION }}`
+          branch: "chore/update-${{ env.PACKAGE_ID }}-${{ env.PACKAGE_VERSION }}"
+          delete-branch: true
+
+      - name: Notify source repository of downstream failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.ORG_AUTOMATION_TOKEN }}
+          CURRENT_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) {
+            Write-Host "ORG_AUTOMATION_TOKEN is not set. Cannot notify source repository."
+            exit 0
+          }
+
+          if ([string]::IsNullOrWhiteSpace($env:SOURCE_REPO)) {
+            Write-Host "SOURCE_REPO is empty. Cannot notify source repository."
+            exit 0
+          }
+
+          $payload = @{
+            sourcePrNumber = $env:SOURCE_PR_NUMBER
+            sourcePrAuthor = $env:SOURCE_PR_AUTHOR
+            sourceRunUrl = $env:SOURCE_RUN_URL
+            consumerRepo = $env:CURRENT_REPO
+            consumerRunUrl = $env:RUN_URL
+            packageId = $env:PACKAGE_ID
+            version = $env:PACKAGE_VERSION
+          } | ConvertTo-Json -Compress
+
+          gh api -X POST "/repos/$($env:SOURCE_REPO)/dispatches" -f event_type='internal-package-update-failed' -f client_payload="$payload" | Out-Null
