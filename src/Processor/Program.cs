@@ -12,6 +12,7 @@ using Defra.TradeImportsProcessor.Processor.Utils.Logging;
 using Elastic.CommonSchema.Serilog;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.Extensions.Options;
+using Microsoft.FeatureManagement;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration().WriteTo.Console(new EcsTextFormatter()).CreateBootstrapLogger();
@@ -35,6 +36,8 @@ return;
 static WebApplication CreateWebApplication(string[] args)
 {
     var builder = WebApplication.CreateBuilder(args);
+
+    builder.Services.AddFeatureManagement(builder.Configuration.GetSection("FeatureFlags"));
 
     ConfigureWebApplication(builder, args);
 

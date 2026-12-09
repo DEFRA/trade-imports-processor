@@ -7,7 +7,7 @@ namespace Defra.TradeImportsProcessor.Processor.Tests.Validation.CustomsDeclarat
 
 public class CommodityValidatorTests
 {
-    private readonly CommodityValidator _validator = new("123");
+    private readonly CommodityValidator _validator = new("123", true);
 
     private static ValidationFailure? FindWithErrorCode(ValidationResult result, string errorCode)
     {
@@ -246,6 +246,24 @@ public class CommodityValidatorTests
         };
 
         var result = _validator.TestValidate(commodity);
+
+        var errors = result.Errors.Where(e => (string)e.CustomState == "ALVSVAL328").ToList();
+
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void Validate_DoesNotReturn_ALVSVAL328_WhenValidationRuleIsDisabledAndDoesNotHavePoaoCheck()
+    {
+        var commodity = new Commodity
+        {
+            ItemNumber = 1,
+            Checks = [new CommodityCheck { CheckCode = "H224", DepartmentCode = "PHA" }],
+        };
+
+        var sut = new CommodityValidator("123", false);
+
+        var result = sut.TestValidate(commodity);
 
         var errors = result.Errors.Where(e => (string)e.CustomState == "ALVSVAL328").ToList();
 
