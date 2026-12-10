@@ -64,6 +64,11 @@ public static class WebApplicationBuilderExtensions
                 && x.Properties.TryGetValue("RequestPath", out var path)
                 && path.ToString().Contains("/health")
                 && !x.MessageTemplate.Text.StartsWith("Request finished")
+            )
+            // The platform sets URLS while the base image sets HTTP_PORTS, URLS wins
+            // as intended so the framework warning about the override is noise
+            .Filter.ByExcluding(x =>
+                x.Level == LogEventLevel.Warning && x.MessageTemplate.Text.StartsWith("Overriding HTTP_PORTS")
             );
 
         if (!string.IsNullOrWhiteSpace(serviceVersion))
