@@ -23,7 +23,7 @@ public class LoggingInterceptor<TMessage>(ILogger<LoggingInterceptor<TMessage>> 
         catch (HttpRequestException httpRequestException)
             when (httpRequestException.StatusCode == HttpStatusCode.Conflict)
         {
-            logger.LogWarning(
+            logger.LogInformation(
                 httpRequestException,
                 "409 Conflict processing message {MessageId} for resource {ResourceId}",
                 messageId,
