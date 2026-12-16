@@ -1,3 +1,4 @@
+using System.Globalization;
 using Defra.TradeImportsDataApi.Domain.CustomsDeclaration;
 using Defra.TradeImportsProcessor.Processor.Validation.CustomsDeclarations;
 using FluentValidation.TestHelper;
@@ -80,14 +81,17 @@ public class ImportDocumentValidatorTests
 
     [Theory]
     [InlineData(null, false)]
-    [InlineData(0d, false)]
-    [InlineData(1.5d, false)]
-    [InlineData(99999999999.999d, false)]
-    [InlineData(999999999999.999d, true)]
-    [InlineData(9999999999.9999d, true)]
-    public void Validate_DocumentQuantity_ERR028(double? documentQuantity, bool shouldError)
+    [InlineData("0", false)]
+    [InlineData("1.5", false)]
+    [InlineData("99999999999.999", false)]
+    [InlineData("999999999999.999", true)]
+    [InlineData("9999999999.9999", true)]
+    public void Validate_DocumentQuantity_ERR028(string? documentQuantity, bool shouldError)
     {
-        var importDocument = new ImportDocument { DocumentQuantity = (decimal?)documentQuantity };
+        var commodityDocumentQuantity = documentQuantity is null
+            ? (decimal?)null
+            : decimal.Parse(documentQuantity, CultureInfo.InvariantCulture);
+        var importDocument = new ImportDocument { DocumentQuantity = commodityDocumentQuantity };
 
         var result = _validator.TestValidate(importDocument);
 
