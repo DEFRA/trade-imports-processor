@@ -4,6 +4,7 @@ using Defra.TradeImportsDataApi.Api.Client;
 using Defra.TradeImportsProcessor.Processor.Consumers;
 using Defra.TradeImportsProcessor.Processor.Models.ImportNotification;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
 using static Defra.TradeImportsProcessor.TestFixtures.ImportNotificationFixtures;
 using DataApiIpaffs = Defra.TradeImportsDataApi.Domain.Ipaffs;
@@ -321,6 +322,49 @@ public class NotificationConsumerTests
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
             );
+    }
+
+    [Fact]
+    public async Task OnHandle_WhenInvalidStatusTransition_ThenLastUpdatedOfBothNotificationsIsLogged()
+    {
+        var logger = new FakeLogger<NotificationConsumer>();
+        var consumer = new NotificationConsumer(logger, _mockApi);
+
+        var existingNotificationTimestamp = new DateTime(2025, 05, 07, 10, 07, 33, 817, DateTimeKind.Utc);
+        var newNotificationTimestamp = new DateTime(2025, 05, 07, 10, 09, 12, 345, DateTimeKind.Utc);
+
+        var newNotification = ImportNotificationFixture()
+            .With(i => i.LastUpdated, newNotificationTimestamp)
+            .With(i => i.Status, ImportNotificationStatus.InProgress)
+            .Create();
+        var existingNotification = (DataApiIpaffs.ImportPreNotification)
+            ImportNotificationFixture()
+                .With(i => i.LastUpdated, existingNotificationTimestamp)
+                .With(i => i.Status, ImportNotificationStatus.Validated)
+                .Create();
+
+        _mockApi
+            .GetImportPreNotification(newNotification.ReferenceNumber, _cancellationToken)
+            .Returns(new ImportPreNotificationResponse(existingNotification, DateTime.Now, DateTime.Now, ExpectedEtag));
+
+        await consumer.OnHandle(JsonSerializer.SerializeToElement(newNotification), _cancellationToken);
+
+        await _mockApi
+            .DidNotReceiveWithAnyArgs()
+            .PutImportPreNotification(
+                Arg.Any<string>(),
+                Arg.Any<DataApiIpaffs.ImportPreNotification>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
+
+        var rejection = logger
+            .Collector.GetSnapshot()
+            .Single(r => r.Message.Contains("unexpected IPAFFS State Transition"));
+        rejection.Message.Should().Contain(existingNotificationTimestamp.ToString("O"));
+        rejection.Message.Should().Contain(newNotificationTimestamp.ToString("O"));
+        rejection.StructuredState.Should().Contain(kv => kv.Key == "OldLastUpdated");
+        rejection.StructuredState.Should().Contain(kv => kv.Key == "NewLastUpdated");
     }
 
     [Theory]

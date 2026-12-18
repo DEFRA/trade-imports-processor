@@ -135,10 +135,12 @@ public class NotificationConsumer(ILogger<NotificationConsumer> logger, ITradeIm
             return true;
 
         logger.LogInformation(
-            "Skipping {ReferenceNumber} due to an unexpected IPAFFS State Transition -  Previous state [{OldStatus}], new state [{NewStatus}]",
+            "Skipping {ReferenceNumber} due to an unexpected IPAFFS State Transition -  Previous state [{OldStatus}], new state [{NewStatus}], previous last updated [{OldLastUpdated:O}], new last updated [{NewLastUpdated:O}]",
             newNotification.ReferenceNumber,
             existingNotification.Status,
-            newNotification.Status
+            newNotification.Status,
+            existingNotification.UpdatedSource,
+            newNotification.UpdatedSource
         );
 
         return false;
