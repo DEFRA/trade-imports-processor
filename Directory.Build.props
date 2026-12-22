@@ -3,6 +3,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
     <Nullable>enable</Nullable>
+    <!-- Stops FluentAssertions generating .agents/, which fails when building outside a git repo (Docker) -->
+    <FluentAssertionsSkill>false</FluentAssertionsSkill>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="SonarAnalyzer.CSharp" Version="10.17.0.131074">
