@@ -19,7 +19,8 @@ public class UpperCaseNamingPolicy : JsonNamingPolicy
 
 [Collection("UsesServiceBus")]
 public class ResourceEventsConsumerTests(ServiceBusFixture serviceBusFixture, ITestOutputHelper output)
-    : SqsTestBase(output), IAsyncLifetime
+    : SqsTestBase(output),
+        IAsyncLifetime
 {
     private readonly string MRN = "25GB001ABCDEF1ABC5";
     private readonly ServiceBusFixture _serviceBusFixture = serviceBusFixture;

@@ -4,6 +4,8 @@ using Defra.TradeImportsDataApi.Domain.CustomsDeclaration;
 using Defra.TradeImportsProcessor.Processor.Validation.CustomsDeclarations;
 using FluentValidation.Results;
 using FluentValidation.TestHelper;
+using Microsoft.FeatureManagement;
+using NSubstitute;
 using static Defra.TradeImportsProcessor.TestFixtures.ClearanceRequestFixtures;
 using static Defra.TradeImportsProcessor.TestFixtures.CustomsDeclarationFixtures;
 using static Defra.TradeImportsProcessor.TestFixtures.FinalisationFixtures;
@@ -13,7 +15,8 @@ namespace Defra.TradeImportsProcessor.Processor.Tests.Validation.CustomsDeclarat
 
 public class ClearanceRequestValidatorTests
 {
-    private readonly ClearanceRequestValidator _validator = new();
+    private static readonly IFeatureManager s_mockFeatureManager = Substitute.For<IFeatureManager>();
+    private readonly ClearanceRequestValidator _validator = new(s_mockFeatureManager);
 
     private static ValidationFailure? FindWithErrorCode(ValidationResult result, string errorCode)
     {

@@ -6,7 +6,7 @@ namespace Defra.TradeImportsProcessor.Processor.Validation.CustomsDeclarations;
 
 public class CommodityValidator : AbstractValidator<Commodity>
 {
-    public CommodityValidator(string correlationId)
+    public CommodityValidator(string correlationId, bool enableAlvsVal328Validation)
     {
         RuleFor(p => p.ItemNumber).NotNull().InclusiveBetween(1, 999).WithBtmsErrorCode("ERR016", correlationId);
 
@@ -88,14 +88,17 @@ public class CommodityValidator : AbstractValidator<Commodity>
             .WithState(_ => "ALVSVAL317")
             .When(p => p.Checks is not null);
 
-        // CDMS-267
-        RuleFor(p => p.Checks)
-            .Must(MustHavePoAoCheck!)
-            .WithMessage(p =>
-                $"An IUU document has been specified for ItemNumber {p.ItemNumber}. Request a manual clearance if the item does not require a CHED P. Your request with correlation ID {correlationId} has been terminated."
-            )
-            .WithState(_ => "ALVSVAL328")
-            .When(x => x.Checks is not null && x.Checks.Any(y => y.CheckCode == "H224"));
+        if (enableAlvsVal328Validation)
+        {
+            // CDMS-267
+            RuleFor(p => p.Checks)
+                .Must(MustHavePoAoCheck!)
+                .WithMessage(p =>
+                    $"An IUU document has been specified for ItemNumber {p.ItemNumber}. Request a manual clearance if the item does not require a CHED P. Your request with correlation ID {correlationId} has been terminated."
+                )
+                .WithState(_ => "ALVSVAL328")
+                .When(x => x.Checks is not null && x.Checks.Any(y => y.CheckCode == "H224"));
+        }
     }
 
     private static bool IsNotAGmsCheckCode(CommodityCheck check)

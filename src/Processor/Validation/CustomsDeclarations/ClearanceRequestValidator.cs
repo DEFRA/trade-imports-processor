@@ -1,7 +1,9 @@
 using BtmsGateway.Contract.CustomsDeclarations;
 using Defra.TradeImportsDataApi.Domain.CustomsDeclaration;
 using Defra.TradeImportsProcessor.Processor.Extensions;
+using Defra.TradeImportsProcessor.Processor.Utils.FeatureFlags;
 using FluentValidation;
+using Microsoft.FeatureManagement;
 using DataApiCustomsDeclaration = Defra.TradeImportsDataApi.Domain.CustomsDeclaration;
 using Finalisation = Defra.TradeImportsDataApi.Domain.CustomsDeclaration.Finalisation;
 
@@ -9,7 +11,7 @@ namespace Defra.TradeImportsProcessor.Processor.Validation.CustomsDeclarations;
 
 public class ClearanceRequestValidator : AbstractValidator<ClearanceRequestValidatorInput>
 {
-    public ClearanceRequestValidator()
+    public ClearanceRequestValidator(IFeatureManager featureManager)
     {
         RuleFor(p => p.NewClearanceRequest.DeclarationUcr)
             .MaximumLength(35)
@@ -51,7 +53,10 @@ public class ClearanceRequestValidator : AbstractValidator<ClearanceRequestValid
             .WithBtmsErrorCode("ERR015", p => p.NewClearanceRequest.ExternalCorrelationId);
 
         RuleForEach(p => p.NewClearanceRequest.Commodities)
-            .SetValidator(p => new CommodityValidator(p.NewClearanceRequest.ExternalCorrelationId!));
+            .SetValidator(p => new CommodityValidator(
+                p.NewClearanceRequest.ExternalCorrelationId!,
+                featureManager.IsEnabledAsync(Feature.EnableAlvsVal328Validation).GetAwaiter().GetResult()
+            ));
 
         // CDMS-255
         RuleFor(p => p.NewClearanceRequest.PreviousExternalVersion)
