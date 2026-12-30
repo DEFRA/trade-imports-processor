@@ -1,3 +1,4 @@
+using System.Globalization;
 using Defra.TradeImportsDataApi.Domain.CustomsDeclaration;
 using Defra.TradeImportsProcessor.Processor.Validation.CustomsDeclarations;
 using FluentValidation.Results;
@@ -15,14 +16,15 @@ public class CommodityValidatorTests
     }
 
     [Theory]
-    [InlineData(0, false)]
-    [InlineData(1, false)]
-    [InlineData(99999999999.999, false)]
-    [InlineData(999999999999.999, true)]
-    [InlineData(9999999999.9999, true)]
-    public void Validate_Returns_ALVSVAL108_WhenCommodityQuantityIsInvalid(decimal supplementaryUnits, bool shouldError)
+    [InlineData("0", false)]
+    [InlineData("1", false)]
+    [InlineData("99999999999.999", false)]
+    [InlineData("999999999999.999", true)]
+    [InlineData("9999999999.9999", true)]
+    public void Validate_Returns_ALVSVAL108_WhenCommodityQuantityIsInvalid(string supplementaryUnits, bool shouldError)
     {
-        var commodity = new Commodity { ItemNumber = 1, SupplementaryUnits = supplementaryUnits };
+        var commoditySupplementaryUnits = decimal.Parse(supplementaryUnits, CultureInfo.InvariantCulture);
+        var commodity = new Commodity { ItemNumber = 1, SupplementaryUnits = commoditySupplementaryUnits };
 
         var result = _validator.TestValidate(commodity);
 
@@ -39,14 +41,15 @@ public class CommodityValidatorTests
     }
 
     [Theory]
-    [InlineData(0, false)]
-    [InlineData(1, false)]
-    [InlineData(99999999999.999, false)]
-    [InlineData(999999999999.999, true)]
-    [InlineData(9999999999.9999, true)]
-    public void Validate_Returns_ALVSVAL109_WhenCommodityNetMassIsInvalid(decimal netMass, bool shouldError)
+    [InlineData("0", false)]
+    [InlineData("1", false)]
+    [InlineData("99999999999.999", false)]
+    [InlineData("999999999999.999", true)]
+    [InlineData("9999999999.9999", true)]
+    public void Validate_Returns_ALVSVAL109_WhenCommodityNetMassIsInvalid(string netMass, bool shouldError)
     {
-        var commodity = new Commodity { ItemNumber = 1, NetMass = netMass };
+        var commodityNetMass = decimal.Parse(netMass, CultureInfo.InvariantCulture);
+        var commodity = new Commodity { ItemNumber = 1, NetMass = commodityNetMass };
 
         var result = _validator.TestValidate(commodity);
 
@@ -388,14 +391,17 @@ public class CommodityValidatorTests
 
     [Theory]
     [InlineData(null, false)]
-    [InlineData(0d, false)]
-    [InlineData(1.5d, false)]
-    [InlineData(99999999999.999d, false)]
-    [InlineData(999999999999.999d, true)]
-    [InlineData(9999999999.9999d, true)]
-    public void Validate_ThirdQuantity_ERR023(double? thirdQuantity, bool shouldError)
+    [InlineData("0", false)]
+    [InlineData("1.5", false)]
+    [InlineData("99999999999.999", false)]
+    [InlineData("999999999999.999", true)]
+    [InlineData("9999999999.9999", true)]
+    public void Validate_ThirdQuantity_ERR023(string? thirdQuantity, bool shouldError)
     {
-        var commodity = new Commodity { ItemNumber = 1, ThirdQuantity = (decimal?)thirdQuantity };
+        var commodityThirdQuantity = thirdQuantity is null
+            ? (decimal?)null
+            : decimal.Parse(thirdQuantity, CultureInfo.InvariantCulture);
+        var commodity = new Commodity { ItemNumber = 1, ThirdQuantity = commodityThirdQuantity };
 
         var result = _validator.Validate(commodity);
 
