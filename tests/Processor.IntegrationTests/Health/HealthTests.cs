@@ -8,6 +8,7 @@ using WireMock.Client.Extensions;
 
 namespace Defra.TradeImportsProcessor.Processor.IntegrationTests.Health;
 
+[Trait("Category", "IntegrationTest")]
 [Collection("UsesWireMockClient")]
 public class HealthTests(WireMockClient wireMockClient)
 {

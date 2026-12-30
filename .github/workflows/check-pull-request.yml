@@ -14,38 +14,32 @@ on:
 jobs:
   pr-validator:
     name: Run Pull Request Checks
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v6
-      - name: Test
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 #v6.0.0
-        with:
-          dotnet-version: |
-            10.0
-      - name: Update NuGet.config
-        run: |
-          dotnet nuget remove source defra
-          dotnet nuget add source --username USERNAME --password ${{ secrets.GITHUB_TOKEN }} --store-password-in-clear-text --name defra "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" --configfile NuGet.config
-      - name: Run unit tests
-        run: dotnet test tests/Processor.Tests
-      - name: Run integration tests
-        run: |
-          docker compose up -d
-          dotnet test tests/Processor.IntegrationTests
-      - name: Docker Compose Logs
-        if: always()
-        run: |
-          docker compose logs
-      - name: Check with Trivy
-        run: |
-          docker run -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:0.74.0 image \
-            --ignore-unfixed \
-            --exit-code 1 \
-            trade-imports-processor:latest
+    permissions:
+      pull-requests: write
+      id-token: write
+      packages: write
+      contents: read
+    uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-check-pull-request.yml@cdms-1858-common-workflows #Update to main once Common PR merged
+    with:
+      app-name: 'trade-imports-processor'
+    secrets: inherit
+  version-check:
+    name: Check Package Versions
+    permissions:
+      contents: read
+    uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-version-check.yml@cdms-1858-common-workflows #Update to main once Common PR merged
+    secrets: inherit
   sonarcloud-scan:
-    name: CDP SonarCloud Scan
-    uses: ./.github/workflows/sonarcloud.yml
+    name: SonarCloud Scan
+    permissions:
+      pull-requests: write
+      id-token: write
+      packages: read
+      contents: read
+    uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-sonarcloud.yml@cdms-1858-common-workflows #Update to main once Common PR merged
+    with:
+      sonar-project-key: DEFRA_trade-imports-processor
+      test-projects: Processor.Tests
+      use-defra-nuget: true
     needs: pr-validator
     secrets: inherit

@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 
 namespace Defra.TradeImportsProcessor.Processor.IntegrationTests.TestBase;
 
+[Trait("Category", "IntegrationTest")]
 public abstract class TestBase
 {
     protected static HttpClient CreateHttpClient()
