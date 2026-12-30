@@ -23,12 +23,6 @@ jobs:
     with:
       app-name: 'trade-imports-processor'
     secrets: inherit
-  version-check:
-    name: Check Package Versions
-    permissions:
-      contents: read
-    uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-version-check.yml@cdms-1858-common-workflows #Update to main once Common PR merged
-    secrets: inherit
   sonarcloud-scan:
     name: SonarCloud Scan
     permissions:
